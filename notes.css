@@ -1,0 +1,48 @@
+.oc-note { --oc-note-color: #fff3b0; --oc-surface: #fff; --oc-text: #263247; --oc-muted: #657085; --oc-line: #e7eaf0; box-sizing: border-box; display: block; clear: both; width: 100%; max-width: none; min-width: 0; margin: 12px 0 18px; color: var(--oc-text); font: 13px/1.5 "Google Sans", Roboto, Arial, sans-serif; }
+.oc-note *, .oc-note *::before, .oc-note *::after { box-sizing: border-box; }
+.oc-note .oc-note-panel { overflow: hidden; border: 1px solid var(--oc-line); border-radius: 16px; background: var(--oc-surface); box-shadow: 0 3px 14px #23324b08; border-top: 3px solid var(--oc-note-color); }
+.oc-note .oc-note-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 8px; padding: 10px 18px; }
+.oc-note svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.oc-note .oc-note-title { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.oc-note .oc-note-actions { display: flex; align-items: center; flex-wrap: nowrap; gap: 10px; margin-left: auto; }
+.oc-note button, .oc-note a { font: inherit; color: var(--oc-muted); background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 5px 8px; cursor: pointer; text-decoration: none; transition: background .15s, border-color .15s; }
+.oc-note button:hover, .oc-note a:hover { background: color-mix(in srgb, var(--oc-text) 6%, transparent); color: var(--oc-text); }
+.oc-note textarea { display: block; width: calc(100% - 36px); margin: 0 18px 14px; min-height: 100px; resize: vertical; border: 1px solid transparent; border-radius: 10px; padding: 12px 14px; font: 14px/1.7 "Google Sans", Roboto, Arial, sans-serif; background: color-mix(in srgb, var(--oc-note-color) 14%, var(--oc-surface)); color: var(--oc-text); transition: border-color .15s; }
+.oc-note textarea::placeholder { color: var(--oc-muted); opacity: .8; }
+.oc-note textarea:focus { border-color: #9ebcf0; outline: none; }
+.oc-note .oc-note-footer { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 9px 12px 9px 18px; border-top: 1px solid var(--oc-line); }
+.oc-note .oc-note-status { color: var(--oc-muted); font-size: 11px; }
+.oc-note .oc-note-links { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+.oc-note .oc-note-links button { font-size: 11px; }
+.oc-note .oc-note-delete:hover { color: #b3261e; background: #fce8e6; }
+.oc-note-launch { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; vertical-align: middle; box-sizing: border-box; width: 40px; height: 40px; margin: 0; padding: 10px; border: 0; border-radius: 50%; background: transparent; color: #444746; cursor: pointer; box-shadow: none; appearance: none; }
+.oc-note-launch::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: currentColor; opacity: 0; transition: opacity .12s ease; pointer-events: none; }
+.oc-note-launch:hover::before { opacity: .08; }
+.oc-note-launch:active::before { opacity: .16; }
+.oc-note-launch:focus-visible { outline: 2px solid #1a73e8; outline-offset: -3px; }
+.oc-note-launch:focus-visible::before { opacity: .12; }
+.oc-note-launch svg { position: relative; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.oc-note-launch.oc-note-fallback { float: right; margin-inline-start: 8px; }
+.oc-note[hidden] { display: none !important; }
+.oc-note [hidden] { display: none !important; }
+.oc-note input[type=checkbox] { accent-color: #1967d2; width: 14px; height: 14px; margin: 0 5px 0 0; }
+.oc-note .oc-note-done-label { display: inline-flex; align-items: center; color: var(--oc-muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
+.oc-note-done .oc-note-title { text-decoration: line-through; color: var(--oc-muted); }
+.oc-note :focus-visible { outline: 2px solid #1967d2; outline-offset: 3px; }
+.oc-note-preview { display: inline-block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; white-space: nowrap; margin-left: 8px; padding: 1px 6px; border-radius: 5px; color: #202124; font: 12px/1.5 Arial, sans-serif; }
+@media print { .oc-note, .oc-note-launch, .oc-note-preview { display: none !important; } }
+@media (prefers-color-scheme: dark) { .oc-note { --oc-surface: #252a34; --oc-text: #e4e9f3; --oc-muted: #a8b2c6; --oc-line: #3b4352; } }
+@media (prefers-color-scheme: dark) { .oc-note-launch { color: #c4c7c5; } }
+@media (prefers-reduced-motion: reduce) { .oc-note button, .oc-note a, .oc-note textarea, .oc-note-launch::before { transition: none; } }
+
+.oc-note .oc-note-palette { display: flex; align-items: center; gap: 2px; }
+.oc-note .oc-note-color { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 28px; padding: 0; border: 0; border-radius: 50%; }
+.oc-note .oc-note-color::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--oc-bubble-color); box-shadow: 0 0 0 1px #26324730; }
+.oc-note .oc-note-color[aria-pressed="true"]::before { outline: 1px solid var(--oc-muted); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .oc-note .oc-note-bar { padding: 8px; gap: 4px; }
+  .oc-note .oc-note-actions { gap: 4px; }
+  .oc-note .oc-note-palette { gap: 0; }
+  .oc-note .oc-note-color { width: 22px; }
+  .oc-note .oc-note-collapse { padding-inline: 4px; font-size: 12px; }
+}

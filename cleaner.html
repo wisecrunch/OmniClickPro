@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OmniClick Pro attachment cleaner</title>
+  <link rel="stylesheet" href="cleaner.css">
+</head>
+<body>
+  <main>
+    <h1>Attachment cleaner</h1>
+    <p class="lead">Find emails with big attachments, then in bulk: download them, remove them, shrink images, download or delete the emails. Emails are kept unless you choose to delete them.</p>
+    <div id="disabled" class="notice" hidden>Turn on “Attachment cleaner” in the OmniClick Pro popup to use this page.</div>
+    <div id="setup" class="notice" hidden>No Google OAuth client ID is configured yet. Open <a href="drive.html">Google Drive sync</a> and follow its setup steps (the same client ID is used here), then reload the extension.</div>
+
+    <section id="account">
+      <span id="who">Not signed in</span>
+      <button id="signIn" type="button" class="primary">Sign in with Google</button>
+      <button id="signOut" type="button" hidden>Sign out</button>
+    </section>
+
+    <section id="tools" hidden>
+      <form id="searchForm">
+        <div class="row">
+          <label>Quick filter
+            <select id="preset"></select>
+          </label>
+        </div>
+        <div class="row">
+          <label>Attachments of at least <input id="minMb" type="number" min="0.1" step="0.1" value="5"> MB</label>
+          <label>Received after <input id="after" type="date"></label>
+          <label>before <input id="before" type="date"></label>
+          <label>Type
+            <select id="type">
+              <option value="">Any</option>
+              <option value="images">Images</option>
+              <option value="documents">Documents</option>
+              <option value="media">Audio and video</option>
+              <option value="archives">Archives</option>
+            </select>
+          </label>
+          <label>In
+            <select id="where">
+              <option value="">All mail</option>
+              <option value="in:inbox">Inbox</option>
+              <option value="in:sent">Sent</option>
+              <option value="-in:inbox -in:sent">Archived</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label>Also match <input id="extra" type="text" placeholder="e.g. from:name subject:invoice label:work"></label>
+          <label>Up to
+            <select id="maxMessages"><option>100</option><option selected>300</option><option>500</option><option>1000</option></select> emails
+          </label>
+          <button type="submit" class="primary" id="searchBtn">Search</button>
+        </div>
+      </form>
+
+      <div id="status" role="status"></div>
+
+      <div id="resultsBar" hidden>
+        <button id="selAll" type="button">Select all</button>
+        <button id="selNone" type="button">Select none</button>
+        <label>Sort
+          <select id="sort">
+            <option value="size">Largest first</option>
+            <option value="new">Newest first</option>
+            <option value="old">Oldest first</option>
+            <option value="from">Sender</option>
+          </select>
+        </label>
+        <span id="summary"></span>
+      </div>
+
+      <div id="actions" hidden>
+        <h2>For the selected emails</h2>
+        <div class="checks">
+          <label><input type="checkbox" id="optDlAtt"> Download attachments</label>
+          <label><input type="checkbox" id="optRemove"> Remove attachments</label>
+          <label><input type="checkbox" id="optDownsize"> Downsize images</label>
+          <label><input type="checkbox" id="optDelMail"> Delete email</label>
+          <label><input type="checkbox" id="optDlMail"> Download email (.eml)</label>
+        </div>
+        <div id="downsizeOpts" class="row" hidden>
+          <label>Longest side <input id="maxDim" type="number" min="200" max="8000" step="100" value="1600"> px</label>
+          <label>Quality <input id="quality" type="number" min="30" max="95" step="5" value="75"> %</label>
+          <span class="hint">Re-encoding drops photo metadata (EXIF). Only used if it makes the image at least 10% smaller.</span>
+        </div>
+        <div class="folder">
+          <span>Save folder: <strong id="folderName">none chosen</strong></span>
+          <button id="pickFolder" type="button">Choose folder…</button>
+          <span class="hint">Needed for downloads.</span>
+        </div>
+        <button id="runBtn" type="button" class="danger">Run on selected emails</button>
+      </div>
+
+      <table id="results" hidden>
+        <thead><tr><th></th><th>From</th><th>Subject and attachments</th><th>Date</th><th>Email size</th><th>Status</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <pre id="log" hidden></pre>
+    </section>
+
+    <details class="how">
+      <summary>How it works</summary>
+      <p>Gmail has no “delete attachment” button, so for “Remove attachments” and “Downsize images” OmniClick rebuilds each email (a short note replaces each removed attachment), adds it back to the same conversation with the same labels, read state and original date, and moves the original to the Trash. The original stays in the Trash for 30 days, so it is recoverable; space is freed once the Trash is emptied. “Delete email” also moves the email to the Trash, never permanently. Downloads are saved before anything is changed, and if a save fails that email is left untouched. Nothing leaves your browser except requests to Gmail.</p>
+      <p>Sign-in uses the Chrome profile’s Google account. OmniClick asks for permission to read and modify your Gmail messages (never to send mail or delete permanently).</p>
+    </details>
+  </main>
+  <script src="shared.js"></script>
+  <script src="mime-strip.js"></script>
+  <script src="gmail-api.js"></script>
+  <script src="cleaner.js"></script>
+</body>
+</html>

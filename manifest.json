@@ -1,0 +1,82 @@
+{
+  "manifest_version": 3,
+  "name": "OmniClick Pro",
+  "version": "1.1.0",
+  "description": "OmniClick plus the Attachment cleaner: save large Gmail attachments to a folder and remove them from emails. Needs sign-in.",
+  "permissions": [
+    "storage",
+    "identity",
+    "alarms",
+    "tabCapture",
+    "offscreen",
+    "scripting",
+    "activeTab"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ],
+  "commands": {
+    "toggle-recording": {
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      },
+      "description": "Start or stop the tab recorder"
+    }
+  },
+  "action": {
+    "default_title": "OmniClick Pro",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://mail.google.com/*"
+      ],
+      "js": [
+        "ik.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://mail.google.com/*"
+      ],
+      "js": [
+        "shared.js",
+        "core.js",
+        "gsm.js",
+        "content.js",
+        "notes-store.js",
+        "notes.js",
+        "tabs-store.js",
+        "tabs.js"
+      ],
+      "css": [
+        "content.css",
+        "notes.css",
+        "tabs.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "host_permissions": [
+    "https://www.googleapis.com/*",
+    "https://gmail.googleapis.com/*"
+  ],
+  "options_page": "drive.html",
+  "minimum_chrome_version": "120",
+  "homepage_url": "https://wisecrunch.github.io/OmniClickPro/"
+}
