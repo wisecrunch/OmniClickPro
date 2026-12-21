@@ -171,6 +171,11 @@
   const attBytes = (msg) => msg.attachments.reduce((n, a) => n + a.size, 0);
   function updateSummary() {
     const sel = selected();
+    const live = rows.filter((r) => !r.done);
+    for (const id of ['selPage', 'selPageBar']) {
+      $(id).checked = live.length > 0 && sel.length === live.length;
+      $(id).indeterminate = sel.length > 0 && sel.length < live.length;
+    }
     $('summary').textContent = `${sel.length} of ${rows.length} emails selected (${fmtSize(sel.reduce((n, r) => n + attBytes(r.msg), 0))} of attachments)`;
     $('runBtn').disabled = !sel.length;
   }
@@ -388,8 +393,13 @@
     await loadPage(0);
   });
 
-  $('selAll').addEventListener('click', () => { rows.forEach((r) => { if (!r.done) r.box.checked = true; }); updateSummary(); });
-  $('selNone').addEventListener('click', () => { rows.forEach((r) => { r.box.checked = false; }); updateSummary(); });
+  for (const id of ['selPage', 'selPageBar']) {
+    $(id).addEventListener('change', () => {
+      const on = $(id).checked;
+      rows.forEach((r) => { if (!r.done) r.box.checked = on; });
+      updateSummary();
+    });
+  }
   $('sort').addEventListener('change', sortRows);
 
   // ---- Action option rules: remove / downsize / delete exclude each other ----

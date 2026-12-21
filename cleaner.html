@@ -65,8 +65,7 @@
       </div>
 
       <div id="resultsBar" hidden>
-        <button id="selAll" type="button">Select all</button>
-        <button id="selNone" type="button">Select none</button>
+        <label><input type="checkbox" id="selPageBar"> Select all emails on this page</label>
         <label>Sort
           <select id="sort">
             <option value="size">Largest first</option>
@@ -108,7 +107,7 @@
       </div>
 
       <table id="results" hidden>
-        <thead><tr><th></th><th>From</th><th>Subject and attachments</th><th>Date</th><th>Email size</th><th>Status</th></tr></thead>
+        <thead><tr><th><input type="checkbox" id="selPage" title="Select all emails on this page" aria-label="Select all emails on this page"></th><th>From</th><th>Subject and attachments</th><th>Date</th><th>Email size</th><th>Status</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
       <pre id="log" hidden></pre>
