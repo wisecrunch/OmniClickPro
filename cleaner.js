@@ -187,7 +187,12 @@
   }
 
   let me = '';
-  let baseMessages = []; // last search results
+  let baseMessages = []; // emails on the current page
+  let pagesCache = [];   // emails of every page loaded so far (for the duplicate finder)
+  let pageTokens = [undefined];
+  let pageIndex = 0;
+  let lastQuery = null;
+  const allLoaded = () => [...new Map(pagesCache.flat().map((m) => [m.id, m])).values()];
   let dupMode = false;
   const gmailUrl = (hash) => `https://mail.google.com/mail/?authuser=${encodeURIComponent(me)}#${hash}`;
 
@@ -199,40 +204,37 @@
     txt: ['text'], csv: ['text'], log: ['text'], json: ['text'], md: ['text'],
   };
 
+  // Opens the attachment in its own popup window. The window is opened straight from the click
+  // (so the browser allows it) and pointed at the file once it has downloaded.
+  async function previewAttachment(msg, att) {
+    const ext = ((att.name.match(/\.(\w+)$/) || [])[1] || '').toLowerCase();
+    const [kind, mime] = PREVIEW[ext] || [];
+    if (!kind) { setStatus(`No preview for .${ext || 'this'} files. Use “Download attachments” to save it.`, true); return; }
+    if (att.size > 100e6) { setStatus('Too large to preview (over 100 MB).', true); return; }
+    const width = Math.min(1000, screen.availWidth - 80), height = Math.min(800, screen.availHeight - 80);
+    const win = window.open('', '_blank', `popup=yes,width=${width},height=${height},left=${Math.round((screen.availWidth - width) / 2)},top=${Math.round((screen.availHeight - height) / 2)}`);
+    if (!win) { setStatus('The popup window was blocked. Allow popups for this page and try again.', true); return; }
+    win.document.title = att.name;
+    win.document.body.textContent = 'Loading ' + att.name + '…';
+    try {
+      const bytes = await OmniGmail.attachmentBytes(msg.id, att.attachmentId);
+      const url = URL.createObjectURL(new Blob([bytes], { type: kind === 'text' ? 'text/plain;charset=utf-8' : mime }));
+      win.location.href = url;
+      const timer = setInterval(() => { if (win.closed) { clearInterval(timer); URL.revokeObjectURL(url); } }, 5000);
+    } catch (err) {
+      win.close();
+      setStatus(`Could not preview ${att.name}: ${err.message}`, true);
+    }
+  }
+
   function attachmentLine(msg, att) {
-    const preview = el('div', { className: 'preview', hidden: true });
-    const name = el('a', { href: '#', textContent: `${att.name} (${fmtSize(att.size)})`, title: 'Click to preview here' });
+    const name = el('a', { href: '#', textContent: `${att.name} (${fmtSize(att.size)})`, title: 'Click to preview in a new window' });
+    name.addEventListener('click', (e) => { e.preventDefault(); previewAttachment(msg, att); });
     const search = el('a', {
       href: gmailUrl('search/' + encodeURIComponent(`filename:"${att.name}" has:attachment`)), target: '_blank', rel: 'noopener',
       className: 'gs', textContent: 'Gmail search ↗', title: 'Find this attachment in a Gmail search',
     });
-    let url = null;
-    name.addEventListener('click', async (e) => {
-      e.preventDefault();
-      if (!preview.hidden) {
-        preview.hidden = true;
-        preview.replaceChildren();
-        if (url) { URL.revokeObjectURL(url); url = null; }
-        return;
-      }
-      preview.hidden = false;
-      preview.textContent = 'Loading preview…';
-      try {
-        const ext = ((att.name.match(/\.(\w+)$/) || [])[1] || '').toLowerCase();
-        const [kind, mime] = PREVIEW[ext] || [];
-        if (!kind) throw new Error('No preview for this file type. Use “Download attachments” to save it.');
-        if (att.size > 50e6) throw new Error('Too large to preview (over 50 MB).');
-        const bytes = await OmniGmail.attachmentBytes(msg.id, att.attachmentId);
-        if (kind === 'text') { preview.replaceChildren(el('pre', { textContent: new TextDecoder().decode(bytes.subarray(0, 20000)) })); return; }
-        url = URL.createObjectURL(new Blob([bytes], { type: mime }));
-        preview.replaceChildren(kind === 'image' ? el('img', { src: url, alt: att.name })
-          : kind === 'pdf' ? el('iframe', { src: url, title: att.name })
-          : el(kind, { src: url, controls: true }));
-      } catch (err) {
-        preview.textContent = err.message;
-      }
-    });
-    return el('div', { className: 'att' }, name, search, preview);
+    return el('div', { className: 'att' }, name, search);
   }
 
   function render(messages, notes = new Map(), preselect = false) {
@@ -254,7 +256,7 @@
     sortRows();
     const any = rows.length > 0;
     $('results').hidden = $('resultsBar').hidden = $('actions').hidden = !any;
-    $('dupBar').hidden = !baseMessages.length;
+    $('dupBar').hidden = !allLoaded().length;
     $('allResults').hidden = !dupMode;
     opt.delMail.checked = opt.delMail.checked && !dupMode;
     opt.delMail.disabled = dupMode;
@@ -266,7 +268,7 @@
     const keepNew = $('dupKeep').value === 'new';
     const verify = $('dupVerify').checked;
     const groups = new Map();
-    for (const msg of baseMessages) {
+    for (const msg of allLoaded()) {
       for (const att of msg.attachments) {
         const key = `${att.name.toLowerCase()}|${att.size}`;
         groups.set(key, [...(groups.get(key) || []), { msg, att }]);
@@ -304,7 +306,7 @@
         bytes += dup.att.size;
       }
     }
-    if (!copies) { setStatus('No duplicate attachments found in these results.'); return; }
+    if (!copies) { setStatus(`No duplicate attachments found in the ${pagesCache.length} page${pagesCache.length === 1 ? '' : 's'} loaded so far. Load more pages to widen the search.`); return; }
     dupMode = true;
     render([...derived.values()].map((d) => ({ ...d.msg, attachments: d.attachments })), notes, true);
     setStatus(`${copies} duplicate cop${copies === 1 ? 'y' : 'ies'} (${fmtSize(bytes)}) in ${derived.size} emails, all selected. The ${keepNew ? 'newest' : 'oldest'} copy of each file is kept. Tick “Remove attachments” to clean them up.`);
@@ -325,7 +327,9 @@
   $('signOut').addEventListener('click', async () => {
     await OmniGmail.signOut();
     baseMessages = [];
+    pagesCache = [];
     dupMode = false;
+    $('pager').hidden = true;
     render([]);
     await refreshAccount();
   });
@@ -340,6 +344,33 @@
   });
 
   const slashDate = (iso) => iso.replaceAll('-', '/');
+  async function loadPage(index) {
+    $('searchBtn').disabled = $('prevPage').disabled = $('nextPage').disabled = true;
+    setStatus('Searching…');
+    try {
+      const res = await OmniGmail.searchPage({ ...lastQuery, pageSize: Number($('pageSize').value), pageToken: pageTokens[index], onProgress: setStatus });
+      pageIndex = index;
+      pageTokens[index + 1] = res.nextPageToken || null;
+      pagesCache[index] = res.results;
+      baseMessages = res.results;
+      dupMode = false;
+      render(res.results);
+      const count = res.results.reduce((n, m) => n + m.attachments.length, 0);
+      setStatus(count ? `${count} attachments (${fmtSize(res.results.reduce((n, m) => n + attBytes(m), 0))}) in ${res.results.length} emails on this page.`
+        : res.nextPageToken ? 'No matching attachments on this page. Try the next page.' : 'No emails matched.');
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+    $('searchBtn').disabled = false;
+    $('pager').hidden = false;
+    $('pageInfo').textContent = `Page ${pageIndex + 1}`;
+    $('prevPage').disabled = pageIndex === 0;
+    $('nextPage').disabled = !pageTokens[pageIndex + 1];
+  }
+
+  $('prevPage').addEventListener('click', () => loadPage(pageIndex - 1));
+  $('nextPage').addEventListener('click', () => loadPage(pageIndex + 1));
+
   $('searchForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const mb = Number($('minMb').value);
@@ -351,22 +382,10 @@
     if ($('where').value) parts.push($('where').value);
     if (type) parts.push('(' + TYPES[type].map((x) => 'filename:' + x).join(' OR ') + ')');
     if ($('extra').value.trim()) parts.push($('extra').value.trim());
-    $('searchBtn').disabled = true;
-    setStatus('Searching…');
-    try {
-      const found = await OmniGmail.search({
-        minBytes: Math.round(mb * 1048576), extra: parts.join(' '), typeExts: type ? TYPES[type] : null,
-        maxMessages: Number($('maxMessages').value), onProgress: setStatus,
-      });
-      baseMessages = found;
-      dupMode = false;
-      render(found);
-      const count = found.reduce((n, m) => n + m.attachments.length, 0);
-      setStatus(count ? `${count} attachments (${fmtSize(found.reduce((n, m) => n + attBytes(m), 0))}) in ${found.length} emails.` : 'No emails matched.');
-    } catch (err) {
-      setStatus(err.message, true);
-    }
-    $('searchBtn').disabled = false;
+    lastQuery = { minBytes: Math.round(mb * 1048576), extra: parts.join(' '), typeExts: type ? TYPES[type] : null };
+    pageTokens = [undefined];
+    pagesCache = [];
+    await loadPage(0);
   });
 
   $('selAll').addEventListener('click', () => { rows.forEach((r) => { if (!r.done) r.box.checked = true; }); updateSummary(); });
@@ -384,10 +403,15 @@
 
   // ---- Run ----
   function setBusy(busy) {
-    ['runBtn', 'searchBtn', 'pickFolder', 'signOut'].forEach((id) => { $(id).disabled = busy; });
+    ['runBtn', 'searchBtn', 'pickFolder', 'signOut', 'prevPage', 'nextPage'].forEach((id) => { $(id).disabled = busy; });
     Object.values(opt).forEach((o) => { o.disabled = busy; });
     ['findDups', 'allResults'].forEach((id) => { $(id).disabled = busy; });
-    if (!busy) { opt.delMail.disabled = dupMode; updateSummary(); }
+    if (!busy) {
+      opt.delMail.disabled = dupMode;
+      $('prevPage').disabled = pageIndex === 0;
+      $('nextPage').disabled = !pageTokens[pageIndex + 1];
+      updateSummary();
+    }
   }
 
   async function processMessage(row, o, dir, cfg) {

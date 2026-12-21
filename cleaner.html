@@ -50,14 +50,19 @@
         </div>
         <div class="row">
           <label>Also match <input id="extra" type="text" placeholder="e.g. from:name subject:invoice label:work"></label>
-          <label>Up to
-            <select id="maxMessages"><option>100</option><option selected>300</option><option>500</option><option>1000</option></select> emails
+          <label>Emails per page
+            <select id="pageSize"><option>10</option><option selected>20</option><option>50</option><option>100</option></select>
           </label>
           <button type="submit" class="primary" id="searchBtn">Search</button>
         </div>
       </form>
 
       <div id="status" role="status"></div>
+      <div id="pager" class="row" hidden>
+        <button id="prevPage" type="button">← Previous page</button>
+        <span id="pageInfo"></span>
+        <button id="nextPage" type="button">Next page →</button>
+      </div>
 
       <div id="resultsBar" hidden>
         <button id="selAll" type="button">Select all</button>

@@ -22,7 +22,7 @@ const OmniGmail = (() => {
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  async function api(path, { method = 'GET', body, blob, url, headers: extra } = {}) {
+  async function api(path, { method = 'GET', body, blob, url, headers: extra, timeout = 120000 } = {}) {
     let auth = await token(false);
     let refreshed = false;
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -32,6 +32,7 @@ const OmniGmail = (() => {
           method, cache: 'no-store', redirect: 'error',
           headers: { Authorization: `Bearer ${auth}`, ...(body ? { 'Content-Type': 'application/json' } : {}), ...extra },
           body: blob || (body ? JSON.stringify(body) : undefined),
+          signal: AbortSignal.timeout(timeout),
         });
       } catch {
         await sleep(1000 * (attempt + 1));
@@ -55,6 +56,10 @@ const OmniGmail = (() => {
     }
     throw new Error('Could not reach Gmail. Check your connection and try again.');
   }
+
+  // Ask Gmail for only the parts tree and headers: no message bodies, so each response stays small.
+  const partMask = (depth) => 'partId,filename,mimeType,body(attachmentId,size)' + (depth ? `,parts(${partMask(depth - 1)})` : '');
+  const FIELDS = `id,threadId,labelIds,internalDate,sizeEstimate,payload(headers,${partMask(5)})`;
 
   const headerOf = (msg, name) => {
     const h = ((msg.payload && msg.payload.headers) || []).find((x) => x.name.toLowerCase() === name);
@@ -87,38 +92,33 @@ const OmniGmail = (() => {
     },
     profile: () => api('profile'),
 
-    // Finds messages with attachments of at least minBytes. Returns [{ id, threadId, labelIds, from, subject, date, attachments }].
-    async search({ minBytes, extra = '', maxMessages = 300, typeExts = null, onProgress = () => {} }) {
+    // One page of messages with attachments of at least minBytes (pageSize emails per call; pass nextPageToken for the next page).
+    // Returns { results: [{ id, threadId, size, labelIds, from, subject, internalDate, attachments }], nextPageToken }.
+    async searchPage({ minBytes, extra = '', pageSize = 20, pageToken, typeExts = null, onProgress = () => {} }) {
       const q = `has:attachment larger:${minBytes} ${extra}`.trim();
-      const ids = [];
-      let pageToken;
-      do {
-        const params = new URLSearchParams({ q, maxResults: String(Math.min(100, maxMessages - ids.length)) });
-        if (pageToken) params.set('pageToken', pageToken);
-        const page = await api('messages?' + params);
-        ids.push(...(page.messages || []).map((m) => m.id));
-        pageToken = page.nextPageToken;
-        onProgress(`Found ${ids.length} emails…`);
-      } while (pageToken && ids.length < maxMessages);
-
-      const results = [];
+      const params = new URLSearchParams({ q, maxResults: String(pageSize) });
+      if (pageToken) params.set('pageToken', pageToken);
+      const page = await api('messages?' + params);
+      const ids = (page.messages || []).map((m) => m.id);
+      const slots = new Array(ids.length);
       let next = 0, done = 0;
       const worker = async () => {
         while (next < ids.length) {
-          const id = ids[next++];
-          const msg = await api(`messages/${id}?format=full`);
+          const i = next++;
+          const msg = await api(`messages/${ids[i]}?format=full&fields=${encodeURIComponent(FIELDS)}`);
           const attachments = attachmentsOf(msg, minBytes, typeExts);
           if (attachments.length) {
-            results.push({
-              id, threadId: msg.threadId, size: Number(msg.sizeEstimate) || 0, labelIds: msg.labelIds || [], internalDate: Number(msg.internalDate) || 0,
-              from: headerOf(msg, 'from'), subject: headerOf(msg, 'subject') || '(no subject)', attachments,
-            });
+            slots[i] = {
+              id: ids[i], threadId: msg.threadId, size: Number(msg.sizeEstimate) || 0, labelIds: msg.labelIds || [],
+              internalDate: Number(msg.internalDate) || 0, from: headerOf(msg, 'from'),
+              subject: headerOf(msg, 'subject') || '(no subject)', attachments,
+            };
           }
           onProgress(`Reading emails… ${++done}/${ids.length}`);
         }
       };
-      await Promise.all([worker(), worker(), worker(), worker()]);
-      return results;
+      await Promise.all([worker(), worker(), worker()]);
+      return { results: slots.filter(Boolean), nextPageToken: page.nextPageToken || null };
     },
 
     async attachmentBytes(messageId, attachmentId) {
@@ -144,6 +144,7 @@ const OmniGmail = (() => {
       return api('', {
         method: 'POST', blob, headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
         url: 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages?uploadType=multipart&internalDateSource=dateHeader',
+        timeout: 300000,
       });
     },
     trash: (messageId) => api(`messages/${messageId}/trash`, { method: 'POST' }),
