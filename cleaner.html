@@ -72,6 +72,13 @@
         </label>
         <span id="summary"></span>
       </div>
+      <div id="dupBar" class="row" hidden>
+        <button id="findDups" type="button">Find duplicate attachments</button>
+        <label>Keep the <select id="dupKeep"><option value="new">newest</option><option value="old">oldest</option></select> copy</label>
+        <label><input type="checkbox" id="dupVerify"> Verify by content (downloads the files, slower)</label>
+        <button id="allResults" type="button" hidden>Back to all results</button>
+        <span class="hint">Duplicates = same file name and size. The copy you keep is not touched.</span>
+      </div>
 
       <div id="actions" hidden>
         <h2>For the selected emails</h2>

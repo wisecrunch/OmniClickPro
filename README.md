@@ -182,7 +182,11 @@ preview, with speed, save and keyboard controls. GSM 6.10 WAVs (phone recordings
 
 Bulk tool similar to unattach.com. Search by size, date range, file type and location (presets such as
 "Larger than 10 MB" or "Older than 1 year"), then apply any of: download attachments, remove attachments,
-downsize images, delete email (to Trash), download email (.eml). Remove/downsize rebuild the message and
+downsize images, delete email (to Trash), download email (.eml).
+Extras: subjects link to the email in Gmail; clicking an attachment previews it inline (images, PDF, audio,
+video, text) with a Gmail-search link; "Find duplicate attachments" groups same name + size across the
+results (optionally verified by SHA-256 of the content), keeps the newest or oldest copy, and pre-selects
+the other copies for removal. Remove/downsize rebuild the message and
 re-insert it via the Gmail upload endpoint (same thread, labels, date), then trash the original.
 
 Off by default. `cleaner.html` (opened from the popup) searches Gmail via the API (`has:attachment larger:N`),
